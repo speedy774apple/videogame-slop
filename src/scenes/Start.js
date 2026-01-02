@@ -10,40 +10,77 @@ export class Start extends Phaser.Scene {
 
     create() {
         // ===== LEVEL SETUP =====
-        // Fixed screen - no camera movement
-        this.cameras.main.setBounds(0, 0, 1280, 720);
+        // Get actual screen dimensions
+        const screenWidth = this.game.config.width;
+        const screenHeight = this.game.config.height;
+        
+        // Original dimensions (for scaling)
+        const originalWidth = 1280;
+        const originalHeight = 720;
+        
+        // Calculate scale factors
+        this.scaleX = screenWidth / originalWidth;
+        this.scaleY = screenHeight / originalHeight;
+        const scaleX = this.scaleX;
+        const scaleY = this.scaleY;
+        
+        // Store screen dimensions
+        this.screenWidth = screenWidth;
+        this.screenHeight = screenHeight;
+        
+        // Fixed screen - no camera movement - use full screen
+        this.cameras.main.setBounds(0, 0, screenWidth, screenHeight);
+        this.cameras.main.centerOn(screenWidth / 2, screenHeight / 2);
+        
+        // Set physics world bounds to match screen
+        this.physics.world.setBounds(0, 0, screenWidth, screenHeight);
+        
+        // Helper function to scale positions
+        const scalePos = (x, y) => ({ x: x * scaleX, y: y * scaleY });
         
         // ===== BACKGROUND =====
         // Compress game area - main game takes up top 500px, bottom 220px for TV screens
         // Jungle/forest background - dark green with some texture
-        this.add.rectangle(640, 250, 1280, 500, 0x2d5016); // Dark green background (compressed)
+        const bg1Pos = scalePos(640, 250);
+        this.add.rectangle(bg1Pos.x, bg1Pos.y, screenWidth, 500 * scaleY, 0x2d5016); // Dark green background (compressed)
         // Add some variation
-        this.add.rectangle(640, 125, 1280, 100, 0x3d6b1f); // Lighter green for sky area
-        this.add.rectangle(640, 400, 1280, 200, 0x1a3d0a); // Darker green for ground area
+        const bg2Pos = scalePos(640, 125);
+        this.add.rectangle(bg2Pos.x, bg2Pos.y, screenWidth, 100 * scaleY, 0x3d6b1f); // Lighter green for sky area
+        const bg3Pos = scalePos(640, 400);
+        this.add.rectangle(bg3Pos.x, bg3Pos.y, screenWidth, 200 * scaleY, 0x1a3d0a); // Darker green for ground area
         
         // TV Screen area at bottom (bigger area)
-        this.add.rectangle(640, 610, 1280, 220, 0x1a1a1a); // Dark background for TV area
+        const tvPos = scalePos(640, 610);
+        this.add.rectangle(tvPos.x, tvPos.y, screenWidth, 220 * scaleY, 0x1a1a1a); // Dark background for TV area
         
         // ===== INFLUENCE BARS UI =====
         this.player1Influence = 0; // Solari influence (0 to 500)
         this.player2Influence = 0; // Umbrae influence (0 to 500)
         this.maxInfluence = 500;
         
-        // Player 1 (Solari) influence bar
-        this.player1BarBg = this.add.rectangle(320, 30, 400, 30, 0x333333);
+        // Player 1 (Solari) influence bar - scaled
+        const p1BarPos = scalePos(320, 30);
+        this.player1BarBg = this.add.rectangle(p1BarPos.x, p1BarPos.y, 400 * scaleX, 30 * scaleY, 0x333333);
         this.player1BarBg.setOrigin(0.5, 0.5);
-        this.player1BarFill = this.add.rectangle(120, 30, 0, 25, 0xFFD700); // Gold
+        const p1FillPos = scalePos(120, 30);
+        this.player1BarFill = this.add.rectangle(p1FillPos.x, p1FillPos.y, 0, 25 * scaleY, 0xFFD700); // Gold
         this.player1BarFill.setOrigin(0, 0.5);
-        this.player1InfluenceText = this.add.text(320, 55, '0/500', { fontSize: '14px', fill: '#ffffff' }).setOrigin(0.5, 0.5);
-        this.player1NameText = this.add.text(320, 75, 'SOLARI', { fontSize: '18px', fill: '#FFD700', fontStyle: 'bold' }).setOrigin(0.5, 0.5);
+        const p1TextPos = scalePos(320, 55);
+        this.player1InfluenceText = this.add.text(p1TextPos.x, p1TextPos.y, '0/500', { fontSize: `${14 * scaleX}px`, fill: '#ffffff' }).setOrigin(0.5, 0.5);
+        const p1NamePos = scalePos(320, 75);
+        this.player1NameText = this.add.text(p1NamePos.x, p1NamePos.y, 'SOLARI', { fontSize: `${18 * scaleX}px`, fill: '#FFD700', fontStyle: 'bold' }).setOrigin(0.5, 0.5);
         
-        // Player 2 (Umbrae) influence bar
-        this.player2BarBg = this.add.rectangle(960, 30, 400, 30, 0x333333);
+        // Player 2 (Umbrae) influence bar - scaled
+        const p2BarPos = scalePos(960, 30);
+        this.player2BarBg = this.add.rectangle(p2BarPos.x, p2BarPos.y, 400 * scaleX, 30 * scaleY, 0x333333);
         this.player2BarBg.setOrigin(0.5, 0.5);
-        this.player2BarFill = this.add.rectangle(760, 30, 0, 25, 0x8B00FF); // Purple
+        const p2FillPos = scalePos(760, 30);
+        this.player2BarFill = this.add.rectangle(p2FillPos.x, p2FillPos.y, 0, 25 * scaleY, 0x8B00FF); // Purple
         this.player2BarFill.setOrigin(0, 0.5);
-        this.player2InfluenceText = this.add.text(960, 55, '0/500', { fontSize: '14px', fill: '#ffffff' }).setOrigin(0.5, 0.5);
-        this.player2NameText = this.add.text(960, 75, 'UMBRAE', { fontSize: '18px', fill: '#8B00FF', fontStyle: 'bold' }).setOrigin(0.5, 0.5);
+        const p2TextPos = scalePos(960, 55);
+        this.player2InfluenceText = this.add.text(p2TextPos.x, p2TextPos.y, '0/500', { fontSize: `${14 * scaleX}px`, fill: '#ffffff' }).setOrigin(0.5, 0.5);
+        const p2NamePos = scalePos(960, 75);
+        this.player2NameText = this.add.text(p2NamePos.x, p2NamePos.y, 'UMBRAE', { fontSize: `${18 * scaleX}px`, fill: '#8B00FF', fontStyle: 'bold' }).setOrigin(0.5, 0.5);
         
         // ===== INFLUENCE MAP BLOCKS =====
         // Visual "territory" blocks on the map that reflect how many points of influence
@@ -53,154 +90,180 @@ export class Start extends Phaser.Scene {
         // ===== PLATFORMS =====
         this.platforms = [];
         
-        // Ground level platform (main floor) - compressed to fit above TV area
-        const ground = this.add.rectangle(640, 440, 1280, 80, 0x8B4513);
+        // Ground level platform (main floor) - compressed to fit above TV area - scaled
+        const groundPos = scalePos(640, 440);
+        const ground = this.add.rectangle(groundPos.x, groundPos.y, screenWidth, 80 * scaleY, 0x8B4513);
         ground.setOrigin(0.5, 0.5);
         this.physics.add.existing(ground, true);
         this.platforms.push(ground);
         
-        // Middle platform (for Vine Pattern Wall) - moved down a bit but still above middle pillar
-        const middlePlatform = this.add.rectangle(640, 250, 400, 30, 0x654321);
+        // Middle platform (for Vine Pattern Wall) - moved down a bit but still above middle pillar - scaled
+        const middlePos = scalePos(640, 250);
+        const middlePlatform = this.add.rectangle(middlePos.x, middlePos.y, 400 * scaleX, 30 * scaleY, 0x654321);
         middlePlatform.setOrigin(0.5, 0.5);
         this.physics.add.existing(middlePlatform, true);
         this.platforms.push(middlePlatform);
         
-        // Top platform (for Wind Totem Dial) - moved down a bit but still above middle pillar
-        const topPlatform = this.add.rectangle(640, 70, 300, 30, 0x654321);
+        // Top platform (for Wind Totem Dial) - moved down a bit but still above middle pillar - scaled
+        const topPos = scalePos(640, 70);
+        const topPlatform = this.add.rectangle(topPos.x, topPos.y, 300 * scaleX, 30 * scaleY, 0x654321);
         topPlatform.setOrigin(0.5, 0.5);
         this.physics.add.existing(topPlatform, true);
         this.platforms.push(topPlatform);
         
-        // Additional platforms for parkour - creating a path to the top (original layout)
+        // Additional platforms for parkour - creating a path to the top (original layout) - scaled
         // Step 1: Platforms from ground to middle level
-        const leftPlatform1 = this.add.rectangle(300, 360, 150, 25, 0x654321);
+        const left1Pos = scalePos(300, 360);
+        const leftPlatform1 = this.add.rectangle(left1Pos.x, left1Pos.y, 150 * scaleX, 25 * scaleY, 0x654321);
         leftPlatform1.setOrigin(0.5, 0.5);
         this.physics.add.existing(leftPlatform1, true);
         this.platforms.push(leftPlatform1);
         
-        const rightPlatform1 = this.add.rectangle(980, 360, 150, 25, 0x654321);
+        const right1Pos = scalePos(980, 360);
+        const rightPlatform1 = this.add.rectangle(right1Pos.x, right1Pos.y, 150 * scaleX, 25 * scaleY, 0x654321);
         rightPlatform1.setOrigin(0.5, 0.5);
         this.physics.add.existing(rightPlatform1, true);
         this.platforms.push(rightPlatform1);
         
-        // Step 2: Platforms to reach middle platform - moved down a bit but still above middle pillar
-        const leftPlatform2 = this.add.rectangle(400, 270, 120, 25, 0x654321);
+        // Step 2: Platforms to reach middle platform - moved down a bit but still above middle pillar - scaled
+        const left2Pos = scalePos(400, 270);
+        const leftPlatform2 = this.add.rectangle(left2Pos.x, left2Pos.y, 120 * scaleX, 25 * scaleY, 0x654321);
         leftPlatform2.setOrigin(0.5, 0.5);
         this.physics.add.existing(leftPlatform2, true);
         this.platforms.push(leftPlatform2);
         
-        const rightPlatform2 = this.add.rectangle(880, 270, 120, 25, 0x654321);
+        const right2Pos = scalePos(880, 270);
+        const rightPlatform2 = this.add.rectangle(right2Pos.x, right2Pos.y, 120 * scaleX, 25 * scaleY, 0x654321);
         rightPlatform2.setOrigin(0.5, 0.5);
         this.physics.add.existing(rightPlatform2, true);
         this.platforms.push(rightPlatform2);
         
-        // Step 3: Platforms from middle to top level - moved down a bit but still above middle pillar
-        const leftPlatform3 = this.add.rectangle(450, 130, 100, 25, 0x654321);
+        // Step 3: Platforms from middle to top level - moved down a bit but still above middle pillar - scaled
+        const left3Pos = scalePos(450, 130);
+        const leftPlatform3 = this.add.rectangle(left3Pos.x, left3Pos.y, 100 * scaleX, 25 * scaleY, 0x654321);
         leftPlatform3.setOrigin(0.5, 0.5);
         this.physics.add.existing(leftPlatform3, true);
         this.platforms.push(leftPlatform3);
         
-        const rightPlatform3 = this.add.rectangle(830, 130, 100, 25, 0x654321);
+        const right3Pos = scalePos(830, 130);
+        const rightPlatform3 = this.add.rectangle(right3Pos.x, right3Pos.y, 100 * scaleX, 25 * scaleY, 0x654321);
         rightPlatform3.setOrigin(0.5, 0.5);
         this.physics.add.existing(rightPlatform3, true);
         this.platforms.push(rightPlatform3);
         
-        // Step 4: Final platforms to reach top platform - moved down a bit but still above middle pillar
-        const leftPlatform4 = this.add.rectangle(500, 70, 100, 25, 0x654321);
+        // Step 4: Final platforms to reach top platform - moved down a bit but still above middle pillar - scaled
+        const left4Pos = scalePos(500, 70);
+        const leftPlatform4 = this.add.rectangle(left4Pos.x, left4Pos.y, 100 * scaleX, 25 * scaleY, 0x654321);
         leftPlatform4.setOrigin(0.5, 0.5);
         this.physics.add.existing(leftPlatform4, true);
         this.platforms.push(leftPlatform4);
         
-        const rightPlatform4 = this.add.rectangle(780, 70, 100, 25, 0x654321);
+        const right4Pos = scalePos(780, 70);
+        const rightPlatform4 = this.add.rectangle(right4Pos.x, right4Pos.y, 100 * scaleX, 25 * scaleY, 0x654321);
         rightPlatform4.setOrigin(0.5, 0.5);
         this.physics.add.existing(rightPlatform4, true);
         this.platforms.push(rightPlatform4);
         
         // ===== VINES (Climbable) =====
         this.vines = [];
-        // Left vine (goes from ground to top) - moved further away from center
-        const leftVine = this.add.rectangle(50, 240, 20, 400, 0x228B22);
+        // Left vine (goes from ground to top) - moved further away from center - scaled
+        const leftVinePos = scalePos(50, 240);
+        const leftVine = this.add.rectangle(leftVinePos.x, leftVinePos.y, 20 * scaleX, 400 * scaleY, 0x228B22);
         leftVine.setOrigin(0.5, 0.5);
         this.physics.add.existing(leftVine, true);
         this.vines.push(leftVine);
         
-        // Right vine (goes from ground to top) - moved further away from center
-        const rightVine = this.add.rectangle(1230, 240, 20, 400, 0x228B22);
+        // Right vine (goes from ground to top) - moved further away from center - scaled
+        const rightVinePos = scalePos(1230, 240);
+        const rightVine = this.add.rectangle(rightVinePos.x, rightVinePos.y, 20 * scaleX, 400 * scaleY, 0x228B22);
         rightVine.setOrigin(0.5, 0.5);
         this.physics.add.existing(rightVine, true);
         this.vines.push(rightVine);
         
-        // Center-left vine (from middle platform to top) - decreased length
-        const centerLeftVine = this.add.rectangle(350, 160, 20, 120, 0x228B22);
+        // Center-left vine (from middle platform to top) - decreased length - scaled
+        const centerLeftVinePos = scalePos(350, 160);
+        const centerLeftVine = this.add.rectangle(centerLeftVinePos.x, centerLeftVinePos.y, 20 * scaleX, 120 * scaleY, 0x228B22);
         centerLeftVine.setOrigin(0.5, 0.5);
         this.physics.add.existing(centerLeftVine, true);
         this.vines.push(centerLeftVine);
         
-        // Center-right vine (from middle platform to top) - decreased length
-        const centerRightVine = this.add.rectangle(930, 160, 20, 120, 0x228B22);
+        // Center-right vine (from middle platform to top) - decreased length - scaled
+        const centerRightVinePos = scalePos(930, 160);
+        const centerRightVine = this.add.rectangle(centerRightVinePos.x, centerRightVinePos.y, 20 * scaleX, 120 * scaleY, 0x228B22);
         centerRightVine.setOrigin(0.5, 0.5);
         this.physics.add.existing(centerRightVine, true);
         this.vines.push(centerRightVine);
         
-        // Platforms at top of side vines for runes (require W+D or Up+Right to reach)
+        // Platforms at top of side vines for runes (require W+D or Up+Right to reach) - scaled
         // Left vine top platform (for Player 1 - requires W+D jump from vine)
         // Moved down and RIGHT (towards center) so player can reach it
-        const leftVineTopPlatform = this.add.rectangle(130, 100, 100, 25, 0x654321);
+        const leftVineTopPos = scalePos(130, 100);
+        const leftVineTopPlatform = this.add.rectangle(leftVineTopPos.x, leftVineTopPos.y, 100 * scaleX, 25 * scaleY, 0x654321);
         leftVineTopPlatform.setOrigin(0.5, 0.5);
         this.physics.add.existing(leftVineTopPlatform, true);
         this.platforms.push(leftVineTopPlatform);
         
         // Right vine top platform (for Player 2 - requires Up+Right jump from vine)
         // Moved down and LEFT (towards center) so player can reach it
-        const rightVineTopPlatform = this.add.rectangle(1150, 100, 100, 25, 0x654321);
+        const rightVineTopPos = scalePos(1150, 100);
+        const rightVineTopPlatform = this.add.rectangle(rightVineTopPos.x, rightVineTopPos.y, 100 * scaleX, 25 * scaleY, 0x654321);
         rightVineTopPlatform.setOrigin(0.5, 0.5);
         this.physics.add.existing(rightVineTopPlatform, true);
         this.platforms.push(rightVineTopPlatform);
         
-        // Platforms on side vines for pillars - positioned 2/5 up the vine
+        // Platforms on side vines for pillars - positioned 2/5 up the vine - scaled
         // Vine goes from y: 40 (top) to y: 440 (ground), so 2/5 from ground = y: 280
         // Left vine platform (for left pillar)
-        const leftVineGroundPlatform = this.add.rectangle(130, 280, 100, 25, 0x654321);
+        const leftVineGroundPos = scalePos(130, 280);
+        const leftVineGroundPlatform = this.add.rectangle(leftVineGroundPos.x, leftVineGroundPos.y, 100 * scaleX, 25 * scaleY, 0x654321);
         leftVineGroundPlatform.setOrigin(0.5, 0.5);
         this.physics.add.existing(leftVineGroundPlatform, true);
         this.platforms.push(leftVineGroundPlatform);
         
         // Right vine platform (for right pillar)
-        const rightVineGroundPlatform = this.add.rectangle(1150, 280, 100, 25, 0x654321);
+        const rightVineGroundPos = scalePos(1150, 280);
+        const rightVineGroundPlatform = this.add.rectangle(rightVineGroundPos.x, rightVineGroundPos.y, 100 * scaleX, 25 * scaleY, 0x654321);
         rightVineGroundPlatform.setOrigin(0.5, 0.5);
         this.physics.add.existing(rightVineGroundPlatform, true);
         this.platforms.push(rightVineGroundPlatform);
         
         // ===== TV SCREENS =====
-        // Player 1 TV (left side) - resized so the Simon grid fits fully inside
-        this.tvP1 = this.add.rectangle(320, 600, 500, 220, 0x000000);
+        // Player 1 TV (left side) - resized so the Simon grid fits fully inside - scaled
+        const tv1Pos = scalePos(320, 600);
+        this.tvP1 = this.add.rectangle(tv1Pos.x, tv1Pos.y, 500 * scaleX, 220 * scaleY, 0x000000);
         this.tvP1.setOrigin(0.5, 0.5);
-        this.tvP1.setStrokeStyle(4, 0xFFD700);
+        this.tvP1.setStrokeStyle(4 * scaleX, 0xFFD700);
         this.tvP1.setDepth(10);
         
-        // TV frame for Player 1
-        this.add.rectangle(320, 600, 480, 200, 0x1a1a1a).setDepth(11);
-        this.add.text(320, 530, 'SOLARI TV', { fontSize: '16px', fill: '#FFD700', fontStyle: 'bold' }).setOrigin(0.5, 0.5).setDepth(12);
+        // TV frame for Player 1 - scaled
+        this.add.rectangle(tv1Pos.x, tv1Pos.y, 480 * scaleX, 200 * scaleY, 0x1a1a1a).setDepth(11);
+        this.add.text(tv1Pos.x, tv1Pos.y - 70 * scaleY, 'SOLARI TV', { fontSize: `${16 * scaleX}px`, fill: '#FFD700', fontStyle: 'bold' }).setOrigin(0.5, 0.5).setDepth(12);
         
-        // Player 2 TV (right side) - resized so the Simon grid fits fully inside
-        this.tvP2 = this.add.rectangle(960, 600, 500, 220, 0x000000);
+        // Player 2 TV (right side) - resized so the Simon grid fits fully inside - scaled
+        const tv2Pos = scalePos(960, 600);
+        this.tvP2 = this.add.rectangle(tv2Pos.x, tv2Pos.y, 500 * scaleX, 220 * scaleY, 0x000000);
         this.tvP2.setOrigin(0.5, 0.5);
-        this.tvP2.setStrokeStyle(4, 0x8B00FF);
+        this.tvP2.setStrokeStyle(4 * scaleX, 0x8B00FF);
         this.tvP2.setDepth(10);
         
-        // TV frame for Player 2
-        this.add.rectangle(960, 600, 480, 200, 0x1a1a1a).setDepth(11);
-        this.add.text(960, 530, 'UMBRAE TV', { fontSize: '16px', fill: '#8B00FF', fontStyle: 'bold' }).setOrigin(0.5, 0.5).setDepth(12);
+        // TV frame for Player 2 - scaled
+        this.add.rectangle(tv2Pos.x, tv2Pos.y, 480 * scaleX, 200 * scaleY, 0x1a1a1a).setDepth(11);
+        this.add.text(tv2Pos.x, tv2Pos.y - 70 * scaleY, 'UMBRAE TV', { fontSize: `${16 * scaleX}px`, fill: '#8B00FF', fontStyle: 'bold' }).setOrigin(0.5, 0.5).setDepth(12);
         
         
         // ===== PLAYERS =====
-        // Ground top is at y=400, players are 50px tall, so spawn at y=375 (ground top - player height/2)
-        // Player 1 (Solari - Light/Gold) - starts left (compressed position)
-        this.player1 = this.add.rectangle(200, 375, 50, 50, 0xFFD700);
+        // Ground top is at y=400, players are 50px tall, so spawn at y=375 (ground top - player height/2) - scaled
+        const playerSize = 50 * Math.min(scaleX, scaleY); // Use smaller scale to maintain aspect ratio
+        const groundTopY = 400 * scaleY;
+        const playerSpawnY = groundTopY - (playerSize / 2);
+        
+        // Player 1 (Solari - Light/Gold) - starts left (compressed position) - scaled
+        const p1SpawnPos = scalePos(200, 375);
+        this.player1 = this.add.rectangle(p1SpawnPos.x, playerSpawnY, playerSize, playerSize, 0xFFD700);
         this.player1.setOrigin(0.5, 0.5);
         this.physics.add.existing(this.player1);
         this.player1.body.setCollideWorldBounds(true);
-        this.player1.body.setSize(50, 50);
+        this.player1.body.setSize(playerSize, playerSize);
         this.player1.setDepth(20); // Always on top so players can't hide behind each other
         this.player1.faction = 'Solari';
         this.player1.climbing = false;
@@ -212,12 +275,13 @@ export class Start extends Phaser.Scene {
         this.player1.teleporting = false; // Track if player is being teleported
         this.player1.vineLatchCooldown = 0; // Cooldown after latching to prevent immediate jump-off
         
-        // Player 2 (Umbrae - Shadow/Purple) - starts right (compressed position)
-        this.player2 = this.add.rectangle(1080, 375, 50, 50, 0x8B00FF);
+        // Player 2 (Umbrae - Shadow/Purple) - starts right (compressed position) - scaled
+        const p2SpawnPos = scalePos(1080, 375);
+        this.player2 = this.add.rectangle(p2SpawnPos.x, playerSpawnY, playerSize, playerSize, 0x8B00FF);
         this.player2.setOrigin(0.5, 0.5);
         this.physics.add.existing(this.player2);
         this.player2.body.setCollideWorldBounds(true);
-        this.player2.body.setSize(50, 50);
+        this.player2.body.setSize(playerSize, playerSize);
         this.player2.setDepth(20); // Always on top so players can't hide behind each other
         this.player2.faction = 'Umbrae';
         this.player2.climbing = false;

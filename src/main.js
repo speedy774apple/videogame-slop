@@ -15,7 +15,7 @@ const config = {
     parent: 'game-container',
     width: gameWidth,
     height: gameHeight,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: '#000000',
     pixelArt: true,      // crisp pixels for background
     roundPixels: true,   // snap to whole pixels
     antialias: false,    // no smoothing

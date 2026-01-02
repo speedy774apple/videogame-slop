@@ -8,49 +8,55 @@ export class Volcano extends Phaser.Scene {
 
     create() {
         // ===== LEVEL SETUP =====
-        this.cameras.main.setZoom(0.7);
-        this.cameras.main.setBounds(0, 0, 1828, 1028);
+        // Get actual screen dimensions
+        const screenWidth = this.game.config.width;
+        const screenHeight = this.game.config.height;
         
-        // Set physics world bounds
-        this.physics.world.setBounds(0, 0, 1828, 1028);
+        // Original world dimensions (for scaling)
+        const originalWidth = 1828;
+        const originalHeight = 1028;
+        
+        // Calculate scale factors to fit screen
+        this.scaleX = screenWidth / originalWidth;
+        this.scaleY = screenHeight / originalHeight;
+        const scaleX = this.scaleX;
+        const scaleY = this.scaleY;
+        
+        // Store screen dimensions for use in update
+        this.screenWidth = screenWidth;
+        this.screenHeight = screenHeight;
+        
+        // Use full screen for world bounds
+        this.cameras.main.setZoom(1.0); // No zoom - use full screen
+        this.cameras.main.setBounds(0, 0, screenWidth, screenHeight);
+        this.cameras.main.centerOn(screenWidth / 2, screenHeight / 2);
+        
+        // Set physics world bounds to match screen
+        this.physics.world.setBounds(0, 0, screenWidth, screenHeight);
         
         // ===== BACKGROUND =====
-        // Fill the full canvas with the volcano image (no bars), adapting on resize
-        const layoutBackground = () => {
-            const width = this.scale.width;
-            const height = this.scale.height;
-
-            if (!this.volcanoBg) {
-                this.volcanoBg = this.add.image(0, 0, 'volcano').setOrigin(0, 0);
-                this.volcanoBg.setDepth(-1000);
-                this.volcanoBg.setScrollFactor(0);
-            }
-
-            const bgWidth = this.volcanoBg.width;
-            const bgHeight = this.volcanoBg.height;
-            const scale = Math.max(width / bgWidth, height / bgHeight);
-
-            this.volcanoBg.setScale(scale);
-            this.volcanoBg.setPosition(0, 0);
-        };
-
-        layoutBackground();
-
-        // Relayout on resize so it always covers the screen
-        this.scale.on('resize', () => layoutBackground());
-
-        // Keep background pixels crisp
-        if (this.volcanoBg && this.volcanoBg.texture) {
-            this.volcanoBg.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
-            const src = this.volcanoBg.texture.source?.[0]?.image;
-            if (src) {
-                src.style.imageRendering = 'pixelated';
-            }
-        }
+        // Get image size
+        const texture = this.textures.get('volcano');
+        const imgWidth = texture.source[0].width;
+        const imgHeight = texture.source[0].height;
+        
+        // Calculate scale to fill screen
+        const bgScaleX = screenWidth / imgWidth;
+        const bgScaleY = screenHeight / imgHeight;
+        
+        // Create background - THIS IS THE MAGIC CODE
+        this.background = this.add.image(0, 0, 'volcano');
+        this.background.setOrigin(0, 0);
+        this.background.setScale(bgScaleX, bgScaleY);
+        this.background.setDepth(0);
+        
+        // Helper function to scale positions
+        const scalePos = (x, y) => ({ x: x * scaleX, y: y * scaleY });
         
         // Lava glow effects
         for (let i = 0; i < 5; i++) {
-            const glow = this.add.circle(200 + i * 350, 950, 50 + Math.random() * 30, 0xFF4500, 0.3);
+            const pos = scalePos(200 + i * 350, 950);
+            const glow = this.add.circle(pos.x, pos.y, (50 + Math.random() * 30) * scaleX, 0xFF4500, 0.3);
             this.tweens.add({
                 targets: glow,
                 alpha: { from: 0.3, to: 0.6 },
@@ -70,29 +76,35 @@ export class Volcano extends Phaser.Scene {
         this.ORB_BOOST_PROTECTION_TIME = 2.0; // 2 seconds of protection after orb boost
         this.maxInfluence = 500;
         
-        // Player 1 (Solari) influence bar - match Level 1 layout
-        this.player1BarBg = this.add.rectangle(320, 30, 400, 30, 0x333333);
+        // Player 1 (Solari) influence bar - scaled to screen
+        const p1BarPos = scalePos(320, 30);
+        const p1BarWidth = 400 * scaleX;
+        const p1BarHeight = 30 * scaleY;
+        this.player1BarBg = this.add.rectangle(p1BarPos.x, p1BarPos.y, p1BarWidth, p1BarHeight, 0x333333);
         this.player1BarBg.setOrigin(0.5, 0.5);
-        this.player1BarFill = this.add.rectangle(120, 30, 0, 25, 0xFFD700); // Gold
+        const p1BarFillPos = scalePos(120, 30);
+        this.player1BarFill = this.add.rectangle(p1BarFillPos.x, p1BarFillPos.y, 0, 25 * scaleY, 0xFFD700); // Gold
         this.player1BarFill.setOrigin(0, 0.5);
-        this.player1InfluenceText = this.add.text(320, 55, '0/500', { fontSize: '14px', fill: '#ffffff' }).setOrigin(0.5, 0.5);
-        this.player1NameText = this.add.text(320, 75, 'SOLARI', { fontSize: '18px', fill: '#FFD700', fontStyle: 'bold' }).setOrigin(0.5, 0.5);
+        const p1TextPos = scalePos(320, 55);
+        this.player1InfluenceText = this.add.text(p1TextPos.x, p1TextPos.y, '0/500', { fontSize: `${14 * scaleX}px`, fill: '#ffffff' }).setOrigin(0.5, 0.5);
+        const p1NamePos = scalePos(320, 75);
+        this.player1NameText = this.add.text(p1NamePos.x, p1NamePos.y, 'SOLARI', { fontSize: `${18 * scaleX}px`, fill: '#FFD700', fontStyle: 'bold' }).setOrigin(0.5, 0.5);
         
-        // Player 2 (Umbrae) influence bar - centered between timer and right edge
-        // Timer is at x=914, right edge is at x=1828
-        // Center point = timerX + (edgeX - timerX) / 2 = 914 + (1828 - 914) / 2 = 914 + 457 = 1371
-        const timerX = 914;
-        const rightEdgeX = 1828;
-        const umbraeBarX = timerX + (rightEdgeX - timerX) / 2; // 1371
-        const umbraeBarWidth = 400;
-        const umbraeBarLeftX = umbraeBarX - (umbraeBarWidth / 2); // 1371 - 200 = 1171
-        
-        this.player2BarBg = this.add.rectangle(umbraeBarX, 30, umbraeBarWidth, 30, 0x333333);
+        // Player 2 (Umbrae) influence bar - scaled to screen
+        const timerX = screenWidth / 2; // Center of screen
+        const rightEdgeX = screenWidth;
+        const umbraeBarX = timerX + (rightEdgeX - timerX) / 2;
+        const umbraeBarWidth = 400 * scaleX;
+        const umbraeBarLeftX = umbraeBarX - (umbraeBarWidth / 2);
+        const p2BarPos = scalePos(1371, 30);
+        this.player2BarBg = this.add.rectangle(umbraeBarX, p2BarPos.y, umbraeBarWidth, p1BarHeight, 0x333333);
         this.player2BarBg.setOrigin(0.5, 0.5);
-        this.player2BarFill = this.add.rectangle(umbraeBarLeftX, 30, 0, 25, 0x8B00FF); // Purple
+        this.player2BarFill = this.add.rectangle(umbraeBarLeftX, p2BarPos.y, 0, 25 * scaleY, 0x8B00FF); // Purple
         this.player2BarFill.setOrigin(0, 0.5);
-        this.player2InfluenceText = this.add.text(umbraeBarX, 55, '0/500', { fontSize: '14px', fill: '#ffffff' }).setOrigin(0.5, 0.5);
-        this.player2NameText = this.add.text(umbraeBarX, 75, 'UMBRAE', { fontSize: '18px', fill: '#8B00FF', fontStyle: 'bold' }).setOrigin(0.5, 0.5);
+        const p2TextPos = scalePos(1371, 55);
+        this.player2InfluenceText = this.add.text(umbraeBarX, p2TextPos.y, '0/500', { fontSize: `${14 * scaleX}px`, fill: '#ffffff' }).setOrigin(0.5, 0.5);
+        const p2NamePos = scalePos(1371, 75);
+        this.player2NameText = this.add.text(umbraeBarX, p2NamePos.y, 'UMBRAE', { fontSize: `${18 * scaleX}px`, fill: '#8B00FF', fontStyle: 'bold' }).setOrigin(0.5, 0.5);
         
         // ===== MOVEMENT SETTINGS =====
         this.playerSpeed = 286;
@@ -121,15 +133,16 @@ export class Volcano extends Phaser.Scene {
         
         // HARDCODED: Lava will be created at the END of create() function to ensure it's on top
         // Initialize lava variables here but create the visual at the end
-        this.lavaStartY = 914; // Ground top
+        this.lavaStartY = screenHeight * 0.89; // Ground top (scaled from 914/1028)
         this.lavaTopY = 0; // Lava reaches top of screen
-        this.lavaCurrentY = 914;
+        this.lavaCurrentY = this.lavaStartY;
         this.lava = null;
         this.lavaGlow = null;
         this.lavaParticles = [];
         
         // Lava warning timer text
-        this.lavaWarningText = this.add.text(914, 100, '', {
+        const lavaWarningPos = scalePos(914, 100);
+        this.lavaWarningText = this.add.text(lavaWarningPos.x, lavaWarningPos.y, '', {
             fontSize: '48px',
             fill: '#FF4500',
             fontStyle: 'bold',
@@ -168,22 +181,23 @@ export class Volcano extends Phaser.Scene {
         ];
         
         orbPositions.forEach((pos, index) => {
+            const scaledPos = scalePos(pos.x, pos.y);
             // Outer glow ring - larger, softer
-            const orbGlow = this.add.circle(pos.x, pos.y, 30, 0xFF6347, 0.3);
+            const orbGlow = this.add.circle(scaledPos.x, scaledPos.y, 30 * scaleX, 0xFF6347, 0.3);
             orbGlow.setDepth(5);
             
             // Main orb body - glowing lava sphere
-            const orbBody = this.add.circle(pos.x, pos.y, 20, 0xFF4500, 0.9);
+            const orbBody = this.add.circle(scaledPos.x, scaledPos.y, 20 * scaleX, 0xFF4500, 0.9);
             orbBody.setDepth(6);
             
             // Inner hot core - bright center
-            const orbCore = this.add.circle(pos.x, pos.y, 10, 0xFFD700, 1.0);
+            const orbCore = this.add.circle(scaledPos.x, scaledPos.y, 10 * scaleX, 0xFFD700, 1.0);
             orbCore.setDepth(7);
             
             // Floating animation - gentle up and down movement
             const floatTween = this.tweens.add({
                 targets: [orbGlow, orbBody, orbCore],
-                y: { from: pos.y - 5, to: pos.y + 5 },
+                y: { from: scaledPos.y - 5 * scaleY, to: scaledPos.y + 5 * scaleY },
                 duration: 1500 + Math.random() * 500,
                 yoyo: true,
                 repeat: -1,
@@ -212,8 +226,8 @@ export class Volcano extends Phaser.Scene {
             
             // Orb state
             const orb = {
-                x: pos.x,
-                y: pos.y,
+                x: scaledPos.x,
+                y: scaledPos.y,
                 glow: orbGlow,
                 body: orbBody,
                 core: orbCore,
@@ -227,7 +241,7 @@ export class Volcano extends Phaser.Scene {
                 cooldownTimer: 0,
                 cooldownTime: 0.5, // 0.5 second cooldown after use
                 boostPower: -750, // Strong upward boost
-                radius: 25,
+                radius: 25 * scaleX,
                 originalColors: {
                     glow: 0xFF6347,
                     body: 0xFF4500,
@@ -242,14 +256,14 @@ export class Volcano extends Phaser.Scene {
         this.platforms = [];
         this.fallingPlatforms = [];
         
-        // Ground platform at bottom of screen - HARDCODED VALUES
-        // World height: 1028, ground height: 114
-        // HARDCODED: Ground center Y = 971, Ground top Y = 914
-        const HARDCODED_GROUND_CENTER_X = 914;
-        const HARDCODED_GROUND_CENTER_Y = 971;
-        const HARDCODED_GROUND_TOP = 914;
-        const HARDCODED_GROUND_HEIGHT = 114;
-        const HARDCODED_GROUND_WIDTH = 1828;
+        // Ground platform at bottom of screen - scaled to screen
+        const HARDCODED_GROUND_HEIGHT = 150 * scaleY;
+        const HARDCODED_GROUND_WIDTH = screenWidth; // Full screen width
+        // Position so bottom edge extends to screenHeight
+        const HARDCODED_GROUND_CENTER_Y = screenHeight - (HARDCODED_GROUND_HEIGHT / 2);
+        // Center at screen center
+        const HARDCODED_GROUND_CENTER_X = screenWidth / 2;
+        const HARDCODED_GROUND_TOP = HARDCODED_GROUND_CENTER_Y - (HARDCODED_GROUND_HEIGHT / 2);
         
         const ground = this.add.rectangle(HARDCODED_GROUND_CENTER_X, HARDCODED_GROUND_CENTER_Y, HARDCODED_GROUND_WIDTH, HARDCODED_GROUND_HEIGHT, 0x4a1a0a);
         ground.setOrigin(0.5, 0.5);
@@ -262,19 +276,18 @@ export class Volcano extends Phaser.Scene {
         // Store hardcoded ground top for player positioning
         this.groundTop = HARDCODED_GROUND_TOP;
         this.HARDCODED_GROUND_TOP = HARDCODED_GROUND_TOP;
-        this.HARDCODED_PLAYER_HALF_HEIGHT = 35.5;
+        this.HARDCODED_PLAYER_HALF_HEIGHT = 35.5 * scaleY;
         
         // HARDCODED: Create lava at the END after everything else, but HIDE it initially
         // Lava should only be visible when it starts rising (after 30 seconds)
         this.time.delayedCall(100, () => {
             // HARDCODED: Create lava with ABSOLUTE MAXIMUM visibility settings
-            const lavaStartY = 914; // Ground top - HARDCODED
-            this.lavaStartY = lavaStartY;
+            const lavaStartY = this.lavaStartY; // Use scaled ground top
             this.lavaCurrentY = lavaStartY;
             
             // Main lava body - HARDCODED: Fill from bottom like water
             // Start with 0 height, grow upward from ground level
-            this.lava = this.add.rectangle(914, lavaStartY, 1828, 0, 0xFF4500); // Start with 0 height
+            this.lava = this.add.rectangle(screenWidth / 2, lavaStartY, screenWidth, 0, 0xFF4500); // Start with 0 height
             this.lava.setOrigin(0.5, 1.0); // HARDCODED: Origin at bottom center so it grows upward
             this.lava.setDepth(999); // HARDCODED: MAXIMUM DEPTH - above everything
             this.lava.setAlpha(1.0); // Full opacity
@@ -282,7 +295,7 @@ export class Volcano extends Phaser.Scene {
             this.lava.y = lavaStartY; // Keep at ground level, will grow upward
             
             // Lava glow - positioned at top of lava (will update as lava rises)
-            this.lavaGlow = this.add.rectangle(914, lavaStartY, 1828, 50, 0xFF6347);
+            this.lavaGlow = this.add.rectangle(screenWidth / 2, lavaStartY, screenWidth, 50 * scaleY, 0xFF6347);
             this.lavaGlow.setOrigin(0.5, 0.5);
             this.lavaGlow.setDepth(1000); // Even higher
             this.lavaGlow.setAlpha(1.0); // Full opacity
@@ -291,10 +304,11 @@ export class Volcano extends Phaser.Scene {
             // Lava particles
             this.lavaParticles = [];
             for (let i = 0; i < 20; i++) {
+                const particlePos = scalePos(100 + (i * 80), this.lavaStartY - 100);
                 const particle = this.add.circle(
-                    100 + (i * 80), 
-                    lavaStartY - 100, 
-                    10, // HARDCODED: Big particles
+                    particlePos.x, 
+                    particlePos.y, 
+                    10 * scaleX, // HARDCODED: Big particles
                     0xFFD700, 
                     1.0
                 );
@@ -353,7 +367,8 @@ export class Volcano extends Phaser.Scene {
         ];
         
         platformData.forEach((data) => {
-            const platform = this.add.rectangle(data.x, data.y, data.w, data.h, data.falling ? 0xFF6347 : 0x8B4513);
+            const scaledPos = scalePos(data.x, data.y);
+            const platform = this.add.rectangle(scaledPos.x, scaledPos.y, data.w * scaleX, data.h * scaleY, data.falling ? 0xFF6347 : 0x8B4513);
             platform.setOrigin(0.5, 0.5);
             if (data.falling) {
                 platform.setStrokeStyle(2, 0xFF4500);
@@ -364,7 +379,7 @@ export class Volcano extends Phaser.Scene {
             if (data.falling) {
                 platform.isFalling = false;
                 platform.fallTimer = 0;
-                platform.originalY = data.y;
+                platform.originalY = scaledPos.y;
                 platform.playersOnPlatform = new Set();
                 platform.colliders = [];
                 this.fallingPlatforms.push(platform);
@@ -372,32 +387,34 @@ export class Volcano extends Phaser.Scene {
         });
         
         // ===== PLAYERS =====
-        // HARDCODED VALUES - Ground top is 914, player half height is 35.5
-        // Player spawn Y = 914 - 35.5 = 878.5 (HARDCODED)
-        const HARDCODED_PLAYER_SPAWN_Y = this.HARDCODED_GROUND_TOP - this.HARDCODED_PLAYER_HALF_HEIGHT; // 878.5
+        // Scaled player positions
+        const HARDCODED_PLAYER_SPAWN_Y = this.HARDCODED_GROUND_TOP - this.HARDCODED_PLAYER_HALF_HEIGHT;
+        const playerSize = 71 * Math.min(scaleX, scaleY); // Use smaller scale to maintain aspect ratio
         
-        // Create players at exact ground position
-        this.player1 = this.add.rectangle(400, HARDCODED_PLAYER_SPAWN_Y, 71, 71, 0xFFD700);
+        // Create players at exact ground position - scaled
+        const p1SpawnPos = scalePos(400, HARDCODED_PLAYER_SPAWN_Y);
+        this.player1 = this.add.rectangle(p1SpawnPos.x, p1SpawnPos.y, playerSize, playerSize, 0xFFD700);
         this.player1.setOrigin(0.5, 0.5);
         this.physics.add.existing(this.player1);
         this.player1.body.setCollideWorldBounds(true);
-        this.player1.body.setSize(71, 71);
+        this.player1.body.setSize(playerSize, playerSize);
         this.player1.body.setGravityY(this.gravity);
         this.player1.setDepth(20);
         this.player1.faction = 'Solari';
         // Force position immediately
-        this.player1.y = HARDCODED_PLAYER_SPAWN_Y;
+        this.player1.y = p1SpawnPos.y;
         
-        this.player2 = this.add.rectangle(1428, HARDCODED_PLAYER_SPAWN_Y, 71, 71, 0x8B00FF);
+        const p2SpawnPos = scalePos(1428, HARDCODED_PLAYER_SPAWN_Y);
+        this.player2 = this.add.rectangle(p2SpawnPos.x, p2SpawnPos.y, playerSize, playerSize, 0x8B00FF);
         this.player2.setOrigin(0.5, 0.5);
         this.physics.add.existing(this.player2);
         this.player2.body.setCollideWorldBounds(true);
-        this.player2.body.setSize(71, 71);
+        this.player2.body.setSize(playerSize, playerSize);
         this.player2.body.setGravityY(this.gravity);
         this.player2.setDepth(20);
         this.player2.faction = 'Umbrae';
         // Force position immediately
-        this.player2.y = HARDCODED_PLAYER_SPAWN_Y;
+        this.player2.y = p2SpawnPos.y;
         
         // Store hardcoded spawn Y for update loop
         this.HARDCODED_PLAYER_SPAWN_Y = HARDCODED_PLAYER_SPAWN_Y;
@@ -565,8 +582,9 @@ export class Volcano extends Phaser.Scene {
         // ===== LEVEL TIMER =====
         this.levelTime = 0;
         this.levelDuration = 300;
-        // Timer positioned at center x (914) and very high y value
-        this.timeText = this.add.text(914, 50, '5:00', { fontSize: '24px', fill: '#ffffff' }).setOrigin(0.5, 0.5);
+        // Timer positioned at center x and very high y value - scaled
+        const timerPos = scalePos(914, 50);
+        this.timeText = this.add.text(timerPos.x, timerPos.y, '5:00', { fontSize: `${24 * scaleX}px`, fill: '#ffffff' }).setOrigin(0.5, 0.5);
         
         // ===== INFLUENCE SYSTEM =====
         this.influenceRate = 0;
@@ -1115,8 +1133,8 @@ export class Volcano extends Phaser.Scene {
                 this.lava.setDepth(999);
             } else {
                 // HARDCODED: Create lava if it doesn't exist (fallback)
-                const lavaStartY = this.HARDCODED_GROUND_TOP || 914;
-                this.lava = this.add.rectangle(914, lavaStartY, 1828, 0, 0xFF4500);
+                const lavaStartY = this.lavaStartY;
+                this.lava = this.add.rectangle(this.screenWidth / 2, lavaStartY, this.screenWidth, 0, 0xFF4500);
                 this.lava.setOrigin(0.5, 1.0); // Origin at bottom
                 this.lava.setDepth(999);
                 this.lava.setAlpha(1.0);
@@ -1209,9 +1227,10 @@ export class Volcano extends Phaser.Scene {
             const easedProgress = 1 - Math.pow(1 - progress, 8);
             
             // HARDCODED: Calculate lava height (fills from bottom like water)
-            // Ground is at y=914, topmost platform is at y=150 (top at y=135)
-            // Lava should rise to just below top platform: 914 - 135 = 779 pixels
-            const maxLavaHeight = 779; // From ground (914) to just below top platform (135) = 779px
+            // Ground is at lavaStartY, topmost platform is scaled
+            // Lava should rise to just below top platform
+            const topPlatformY = 150 * scaleY; // Scaled top platform position
+            const maxLavaHeight = this.lavaStartY - topPlatformY; // From ground to just below top platform
             const currentLavaHeight = maxLavaHeight * easedProgress;
             this.lavaCurrentY = this.lavaStartY; // Keep bottom at ground level (914) - NEVER MOVES
             
@@ -1220,18 +1239,18 @@ export class Volcano extends Phaser.Scene {
                 // CRITICAL: Bottom stays at ground level, height increases upward
                 // Make sure the rectangle actually grows from the bottom
                 this.lava.height = currentLavaHeight; // Grow height upward from bottom
-                this.lava.y = this.lavaStartY; // Bottom always at ground level (914) - NEVER MOVES
+                this.lava.y = this.lavaStartY; // Bottom always at ground level - NEVER MOVES
                 this.lava.setVisible(true);
                 this.lava.setAlpha(1.0);
                 this.lava.setDepth(999);
                 // HARDCODED: Force update the display
-                this.lava.setSize(1828, currentLavaHeight);
+                this.lava.setSize(this.screenWidth, currentLavaHeight);
             } else {
                 console.error('LAVA OBJECT MISSING DURING RISE!');
                 // HARDCODED: Try to recreate lava if it's missing
                 if (!this.lava) {
-                    const lavaStartY = this.HARDCODED_GROUND_TOP || 914;
-                    this.lava = this.add.rectangle(914, lavaStartY, 1828, 0, 0xFF4500);
+                    const lavaStartY = this.lavaStartY;
+                    this.lava = this.add.rectangle(this.screenWidth / 2, lavaStartY, this.screenWidth, 0, 0xFF4500);
                     this.lava.setOrigin(0.5, 1.0); // Origin at bottom center
                     this.lava.setDepth(999);
                     this.lava.setAlpha(1.0);
@@ -1328,8 +1347,8 @@ export class Volcano extends Phaser.Scene {
         
         // HARDCODED: Check if both players survive on final platform (only check once)
         if (!this.lavaSurvivalChecked && this.lavaRising) {
-            const topPlatformY = 150;
-            const topPlatformTop = topPlatformY - 15; // Platform height is 30, so top is at y-15
+            const topPlatformY = 150 * this.scaleY;
+            const topPlatformTop = topPlatformY - (15 * this.scaleY); // Platform height is 30, so top is at y-15
             // Check if lava has reached near the platform (within 20 pixels) and both players survived
             if (lavaTopY <= topPlatformTop + 20) {
                 const player1Top = this.player1.y - this.HARDCODED_PLAYER_HALF_HEIGHT;
